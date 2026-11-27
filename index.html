@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Petualangan Newton 3D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #fff;
+      touch-action: none;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-box {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .hud-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .hud-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .physics-info {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .physics-info strong {
+      color: #38bdf8;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 20;
+    }
+    #overlay h1 {
+      font-size: clamp(28px, 5vw, 44px);
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    #overlay p {
+      max-width: 460px;
+      color: #cbd5e1;
+      font-size: 16px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 32px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+      transition: transform 0.15s ease;
+    }
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+    /* Kontrol Sentuh untuk iPad / Mobile */
+    #touch-controls {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .dpad {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .ctrl-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font-size: 26px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: rgba(56, 189, 248, 0.45);
+      border-color: #38bdf8;
+      transform: scale(0.94);
+    }
+    .jump-btn {
+      width: 80px;
+      height: 80px;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      background: rgba(37, 99, 235, 0.45);
+      border-color: rgba(96, 165, 250, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="hud">
+      <div class="hud-box">
+        <div class="hud-title">Apel Newton</div>
+        <div class="hud-value"><span id="score">0</span> / <span id="total-apples">5</span> 🍎</div>
+      </div>
+      <div class="hud-box physics-info">
+        <div><strong>Hukum I (Inersia):</strong> v = <span id="vel-display">0.0</span> m/s</div>
+        <div><strong>Hukum II (F = m·a):</strong> g = 9.8 m/s²</div>
+      </div>
+    </div>
+
+    <div id="overlay">
+      <h1 id="overlay-title">Petualangan Newton 3D</h1>
+      <p id="overlay-desc">
+        Bantu bola fisika mengumpulkan semua <strong>Apel Newton</strong> melintasi platform 3D!
+        Gunakan tombol sentuh di layar iPad atau tombol panah / WASD + Spasi di keyboard.
+      </p>
+      <button id="start-btn" class="btn-primary">Mulai Main</button>
+    </div>
+
+    <div id="touch-controls">
+      <div class="dpad">
+        <button class="ctrl-btn" id="btn-left" aria-label="Kiri">◀</button>
+        <button class="ctrl-btn" id="btn-right" aria-label="Kanan">▶</button>
+      </div>
+      <button class="ctrl-btn jump-btn" id="btn-jump" aria-label="Lompat">LOMPAT</button>
+    </div>
+  </div>
+
+  <!-- Three.js dari CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const container = document.getElementById('game-container');
+    const scoreEl = document.getElementById('score');
+    const totalEl = document.getElementById('total-apples');
+    const velEl = document.getElementById('vel-display');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const startBtn = document.getElementById('start-btn');
+
+    // Setup Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.FogExp2(0x0f172a, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 6, 14);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Pencahayaan
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+    dirLight.position.set(10, 20, 12);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Pemain (Bola Fisika)
+    const playerGeo = new THREE.SphereGeometry(0.6, 32, 32);
+    const playerMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.25,
+      metalness: 0.3
+    });
+    const player = new THREE.Mesh(playerGeo, playerMat);
+    player.castShadow = true;
+    scene.add(player);
+
+    // Data Platform
+    const platformData = [
+      { x: 0, y: 0, w: 8, h: 0.8, d: 3, color: 0x334155 },
+      { x: 7.5, y: 1.5, w: 5, h: 0.8, d: 3, color: 0x475569 },
+      { x: 14.5, y: 3.0, w: 5, h: 0.8, d: 3, color: 0x334155 },
+      { x: 21.5, y: 1.8, w: 5.5, h: 0.8, d: 3, color: 0x475569 },
+      { x: 29, y: 3.5, w: 6, h: 0.8, d: 3, color: 0x1e293b }
+    ];
+
+    const platforms = [];
+    platformData.forEach(p => {
+      const geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+      const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.7 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.x, p.y, 0);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      platforms.push({ mesh, ...p });
+    });
+
+    // Data Apel Newton
+    const applePositions = [
+      { x: 2.5, y: 1.4 },
+      { x: 7.5, y: 2.9 },
+      { x: 14.5, y: 4.4 },
+      { x: 21.5, y: 3.2 },
+      { x: 29.5, y: 4.9 }
+    ];
+    totalEl.textContent = applePositions.length;
+
+    let apples = [];
+    function spawnApples() {
+      apples.forEach(a => scene.remove(a.mesh));
+      apples = [];
+      applePositions.forEach(pos => {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.SphereGeometry(0.4, 20, 20),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 })
+        );
+        const leaf = new THREE.Mesh(
+          new THREE.BoxGeometry(0.15, 0.25, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e })
+        );
+        leaf.position.set(0.08, 0.45, 0);
+        leaf.rotation.z = -0.3;
+        group.add(body, leaf);
+        group.position.set(pos.x, pos.y, 0);
+        scene.add(group);
+        apples.push({ mesh: group, collected: false, baseY: pos.y });
+      });
+    }
+
+    // Status Fisika & Game
+    let gameRunning = false;
+    let score = 0;
+    let vx = 0;
+    let vy = 0;
+    let onGround = false;
+
+    const GRAVITY = -0.022;
+    const ACCEL = 0.018;
+    const FRICTION = 0.88;
+    const MAX_SPEED = 0.24;
+    const JUMP_FORCE = 0.46;
+
+    const keys = { left: false, right: false, jump: false };
+
+    function resetGame() {
+      player.position.set(0, 1.5, 0);
+      vx = 0;
+      vy = 0;
+      score = 0;
+      scoreEl.textContent = '0';
+      spawnApples();
+      gameRunning = true;
+      overlay.style.display = 'none';
+    }
+
+    function endGame(won) {
+      gameRunning = false;
+      overlay.style.display = 'flex';
+      if (won) {
+        overlayTitle.textContent = 'Selamat! Misi Selesai 🎉';
+        overlayDesc.innerHTML = 'Kamu berhasil mengumpulkan semua <strong>Apel Newton</strong> dan menaklukkan gravitasi!';
+        startBtn.textContent = 'Main Lagi';
+      } else {
+        overlayTitle.textContent = 'Terjatuh oleh Gravitasi!';
+        overlayDesc.innerHTML = 'Gaya gravitasi menarikmu ke bawah. Coba atur momentum dan lompatanmu lagi!';
+        startBtn.textContent = 'Coba Lagi';
+      }
+    }
+
+    startBtn.addEventListener('click', resetGame);
+
+    // Kontrol Keyboard
+    window.addEventListener('keydown', e => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        if (onGround && gameRunning) {
+          vy = JUMP_FORCE;
+          onGround = false;
+        }
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    // Kontrol Sentuh (iPad / Mobile)
+    function bindTouch(btnId, keyName, isJump = false) {
+      const btn = document.getElementById(btnId);
+      const startHandler = (e) => {
+        e.preventDefault();
+        btn.classList.add('active');
+        if (isJump) {
+          if (onGround && gameRunning) {
+            vy = JUMP_FORCE;
+            onGround = false;
+          }
+        } else {
+          keys[keyName] = true;
+        }
+      };
+      const endHandler = (e) => {
+        e.preventDefault();
+        btn.classList.remove('active');
+        if (!isJump) keys[keyName] = false;
+      };
+      btn.addEventListener('touchstart', startHandler, { passive: false });
+      btn.addEventListener('touchend', endHandler, { passive: false });
+      btn.addEventListener('mousedown', startHandler);
+      btn.addEventListener('mouseup', endHandler);
+      btn.addEventListener('mouseleave', endHandler);
+    }
+
+    bindTouch('btn-left', 'left');
+    bindTouch('btn-right', 'right');
+    bindTouch('btn-jump', 'jump', true);
+
+    // Resize Responsif
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Loop Animasi
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (gameRunning) {
+        // Gerak Horizontal (Hukum I & II Newton)
+        if (keys.left) vx -= ACCEL;
+        if (keys.right) vx += ACCEL;
+        vx *= FRICTION;
+        vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, vx));
+
+        // Gravitasi
+        vy += GRAVITY;
+
+        player.position.x += vx;
+        player.position.y += vy;
+        player.rotation.z -= vx * 1.5;
+
+        // Deteksi Tabrakan Platform
+        onGround = false;
+        const r = 0.6;
+        for (const p of platforms) {
+          const halfW = p.w / 2;
+          const topY = p.y + p.h / 2;
+          if (
+            player.position.x >= p.x - halfW - 0.2 &&
+            player.position.x <= p.x + halfW + 0.2 &&
+            player.position.y - r <= topY &&
+            player.position.y - r >= topY - 0.5 &&
+            vy <= 0
+          ) {
+            player.position.y = topY + r;
+            vy = 0;
+            onGround = true;
+          }
+        }
+
+        // Cek Apel
+        apples.forEach(a => {
+          if (!a.collected) {
+            a.mesh.rotation.y = t * 2;
+            a.mesh.position.y = a.baseY + Math.sin(t * 3) * 0.15;
+            if (player.position.distanceTo(a.mesh.position) < 1.0) {
+              a.collected = true;
+              scene.remove(a.mesh);
+              score++;
+              scoreEl.textContent = score;
+              if (score === apples.length) {
+                endGame(true);
+              }
+            }
+          }
+        });
+
+        // Cek Jatuh
+        if (player.position.y < -8) {
+          endGame(false);
+        }
+
+        // Update HUD Kecepatan
+        velEl.textContent = (Math.abs(vx) * 40).toFixed(1);
+      }
+
+      // Kamera mengikuti pemain secara halus
+      camera.position.x += (player.position.x + 2 - camera.position.x) * 0.08;
+      camera.position.y += (Math.max(3, player.position.y + 3) - camera.position.y) * 0.06;
+      camera.lookAt(player.position.x + 1, player.position.y + 0.5, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    spawnApples();
+    animate();
+  </script>
+</body>
+</html>
